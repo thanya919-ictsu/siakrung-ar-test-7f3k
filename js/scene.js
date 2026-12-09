@@ -6,6 +6,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { LAYOUT } from './layout.js';
 import { PLACES } from './places-data.js';
 
+// ปิด/เปิด บ้านเรือนหลังเล็กและต้นไม้ (true = แสดง)
+export const SHOW_HOUSES = false;
 export const MAP_W = LAYOUT.W, MAP_H = LAYOUT.H;
 const X = px => px - MAP_W / 2, Z = py => py - MAP_H / 2;
 
@@ -313,7 +315,7 @@ export async function buildCity({ withMap = false, mapUrl = 'assets/map.jpg' } =
     const t = watchtower(); t.parts.forEach(g => g.translate(X(px), 0, Z(py))); towers.merge(t);
   }
   put(towers.mesh(), MAP_W / 2, MAP_H / 2, { id: 'walls', delay: 0.3 });
-  put(houses(rng), MAP_W / 2, MAP_H / 2, { delay: 0.45 });
+  if (SHOW_HOUSES) put(houses(rng), MAP_W / 2, MAP_H / 2, { delay: 0.45 });
 
   // เรือสำเภา
   const boats = [];
@@ -329,7 +331,7 @@ export async function buildCity({ withMap = false, mapUrl = 'assets/map.jpg' } =
   const smokeMat = new THREE.MeshLambertMaterial({ color: '#5b5550', transparent: true, opacity: 0.55, flatShading: true, depthWrite: false });
   const flames = [], smokes = [];
   const fireSpots = [[762, 370, 46], [1178, 400, 30], [1145, 415, 22], [1400, 300, 26], [726, 519, 14]];
-  LAYOUT.houses.forEach((h, i) => { if (i % 6 === 0) fireSpots.push([h[0], h[1], 11]); });
+  if (SHOW_HOUSES) LAYOUT.houses.forEach((h, i) => { if (i % 6 === 0) fireSpots.push([h[0], h[1], 11]); });
   for (const [px, py, hgt] of fireSpots) {
     const f = new THREE.Group(); f.position.set(X(px), hgt, Z(py));
     const o = new THREE.Mesh(G.cone8, flameMat); o.scale.set(10, 18, 10); f.add(o);
