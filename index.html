@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#1d140c">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>ทดสอบส่อง AR · เสียกรุง</title>
 <link rel="stylesheet" href="css/style.css">
 <style>
@@ -11,26 +14,31 @@
   #stage { position: fixed; inset: 0; }
   #stage video { object-fit: cover; }
   .hud { position: fixed; z-index: 10; display: flex; gap: 10px; }
-  .hud.top { top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; align-items: center; }
-  .hud.right { right: 12px; top: 50%; transform: translateY(-50%); flex-direction: column; }
-  .round { width: 50px; height: 50px; border-radius: 50%; border: 0; display: grid; place-items: center; font-size: 22px; cursor: pointer;
-    background: rgba(29, 20, 12, .78); color: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); text-decoration: none; backdrop-filter: blur(4px); }
+  .hud.top { top: max(8px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); right: max(10px, env(safe-area-inset-right)); align-items: center; gap: 8px; }
+  .hud.right { right: max(10px, env(safe-area-inset-right)); top: 50%; transform: translateY(-50%); flex-direction: column; gap: 8px; }
+  .round { width: 42px; height: 42px; border-radius: 50%; border: 1px solid rgba(255,255,255,.22); display: grid; place-items: center; font-size: 18px; cursor: pointer;
+    background: rgba(0, 0, 0, .28); color: #fff; text-decoration: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .hud { transition: opacity .5s; }
+  body.idle .hud { opacity: .35; }
   .round.on { background: var(--red); }
   .round:disabled { opacity: .4; }
-  .title-pill { flex: 1; text-align: center; color: #f7ecd2; font: 500 16px Mitr; background: rgba(29, 20, 12, .7); padding: 10px 14px; border-radius: 99px; backdrop-filter: blur(4px); }
+  .title-pill { flex: 1; text-align: center; color: #fff; font: 400 13px Mitr; background: rgba(0, 0, 0, .22); padding: 6px 12px; border-radius: 99px; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
   #scanHint { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; }
-  #scanHint .frame { width: min(84vw, 520px); aspect-ratio: 1942/1059; position: relative; border-radius: 14px;
-    background: url('assets/map.jpg') center/cover; opacity: .35; box-shadow: 0 0 0 2000px rgba(0, 0, 0, .25); }
+  #scanHint .frame { width: min(80vw, 120vh, 620px); aspect-ratio: 1942/1059; position: relative; border-radius: 14px;
+    background: url('assets/map.jpg') center/cover; opacity: .16; }
   #scanHint .frame::before { content: ''; position: absolute; inset: -6px; border: 3px solid var(--gold); border-radius: 18px; animation: breathe 1.6s ease-in-out infinite; }
   #scanHint .line { position: absolute; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, #ffd56b, transparent); animation: scan 2.2s linear infinite; }
-  #scanHint p { position: absolute; bottom: calc(18% - 10px); left: 0; right: 0; text-align: center; color: #fff; font: 500 17px Mitr; text-shadow: 0 2px 6px #000; padding: 0 20px; }
+  #scanHint p { position: absolute; bottom: calc(14% - 10px); left: 0; right: 0; text-align: center; color: #fff; font: 400 15px Mitr; text-shadow: 0 2px 6px #000; padding: 0 20px; }
   @keyframes scan { from { top: 0 } to { top: 100% } }
   @keyframes breathe { 50% { transform: scale(1.03); opacity: .6 } }
   #loadingBox { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #1d140c; color: #f7ecd2; text-align: center; padding: 30px; }
   #loadingBox p { font-family: Mitr; margin-top: 16px; }
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #fffaf0; border-radius: 22px 22px 0 0; padding: 10px 20px calc(18px + env(safe-area-inset-bottom));
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: rgba(255, 250, 240, .9); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-radius: 22px 22px 0 0; padding: 10px 20px calc(18px + env(safe-area-inset-bottom));
     box-shadow: 0 -10px 30px rgba(0, 0, 0, .35); transform: translateY(110%); transition: transform .3s cubic-bezier(.2, .9, .3, 1.1); max-width: 640px; margin: 0 auto; }
   .sheet.show { transform: none; }
+  @media (orientation: landscape) and (max-height: 500px) { .sheet { left: auto; right: 64px; bottom: 8px; width: min(420px, 60vw); border-radius: 18px; max-height: calc(100vh - 16px); overflow: auto; } }
+  .toastline { position: fixed; z-index: 25; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,.55); color: #fff; font: 400 14px Mitr; padding: 8px 16px; border-radius: 99px; display: none; }
+  .toastline.show { display: block; }
   .sheet .grab { width: 44px; height: 5px; border-radius: 9px; background: var(--line); margin: 0 auto 10px; }
   .sheet h2 { margin: 4px 0 2px; font-size: 22px; }
   .sheet p { margin: 6px 0 14px; color: var(--ink-soft); }
@@ -63,6 +71,7 @@
   
 </div>
 <div class="hud right">
+  <button class="round" id="btnFull" aria-label="เต็มจอ" title="เต็มจอ">⛶</button>
   <button class="round on" id="btnLabels" aria-label="ป้ายชื่อ" title="ป้ายชื่อ">🏷️</button>
   <button class="round" id="btnWar" aria-label="เหตุการณ์ปี 2310" title="เหตุการณ์ปี 2310">🔥</button>
   <button class="round" id="btnLock" disabled aria-label="ล็อกโมเดล" title="ล็อกโมเดลไว้กับที่">🔓</button>
@@ -71,6 +80,7 @@
 <div class="year" id="lockTag" style="bottom:72px;background:rgba(29,20,12,.85);color:#f7ecd2">🔒 ล็อกโมเดลแล้ว · กด 🔓 เพื่อกลับไปจับแผนที่</div>
 <div class="year" id="yearTag">🔥 พ.ศ. 2310 · กรุงศรีอยุธยาถูกล้อมและเผา</div>
 
+<div class="toastline" id="toastline"></div>
 <div class="sheet" id="sheet">
   <div class="grab"></div>
   <span class="badge" id="sGroup"></span>
@@ -122,6 +132,19 @@ async function startAR() {
   await mindar.start();
   $('#loadingBox').classList.add('hidden'); $('#scanHint').classList.remove('hidden');
   addEventListener('pagehide', () => { try { mindar.stop(); } catch { } });
+  // หมุนจอ: ภาพจากกล้องสลับแนว ต้องเริ่มระบบจับภาพใหม่ให้ตรงกัน
+  let rotT, restarting = false;
+  const checkRotate = () => {
+    clearTimeout(rotT);
+    rotT = setTimeout(async () => {
+      const v = mindar.video; if (!v || restarting) return;
+      if ((v.videoWidth > v.videoHeight) === (innerWidth > innerHeight)) return;
+      restarting = true; flash('กำลังปรับกล้องตามการหมุนจอ…', 4000);
+      try { mindar.stop(); await mindar.start(); } catch (e) { console.error(e); }
+      restarting = false; $('#toastline').classList.remove('show');
+    }, 700);
+  };
+  addEventListener('resize', checkRotate); screen.orientation?.addEventListener?.('change', checkRotate);
   loop();
 }
 
@@ -187,6 +210,28 @@ $('#btnWar').onclick = e => { const on = !api.war; api.setWar(on); e.currentTarg
 $('#btnLock').onclick = e => { if (!tracker) return; const on = tracker.setLocked(!tracker.locked); e.currentTarget.classList.toggle('on', on); e.currentTarget.textContent = on ? '🔒' : '🔓';
   $('#lockTag').classList.toggle('show', on); };
 $('#btnReplay').onclick = () => api.rise(clock.getElapsedTime());
+// ---------- เต็มจอ / หมุนจอ / UI จางเมื่อไม่ได้แตะ ----------
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const flash = (t, ms = 2600) => { const el = $('#toastline'); el.textContent = t; el.classList.add('show'); clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove('show'), ms); };
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+if (standalone) $('#btnFull').style.display = 'none';
+$('#btnFull').onclick = async () => {
+  const root = document.documentElement;
+  try {
+    if (fsEl()) { await (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    if (root.requestFullscreen) { await root.requestFullscreen({ navigationUI: 'hide' }); try { await screen.orientation?.unlock?.(); } catch { } }
+    else if (root.webkitRequestFullscreen) root.webkitRequestFullscreen();
+    else throw new Error('no-fs');
+  } catch {
+    flash(isIOS ? 'iPhone: กดปุ่มแชร์ ⬆︎ แล้ว "เพิ่มไปยังหน้าจอโฮม" เปิดจากไอคอนนั้นจะเต็มจอ' : 'เบราว์เซอร์นี้ไม่รองรับเต็มจอ', 5000);
+  }
+};
+const onFs = () => $('#btnFull').classList.toggle('on', !!fsEl());
+document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs);
+let idleT; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 4000); };
+['pointerdown', 'pointermove'].forEach(ev => addEventListener(ev, wake, { passive: true })); wake();
+
 </script>
 </body>
 </html>
