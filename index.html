@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1d140c">
+<title>ทดสอบส่อง AR · เสียกรุง</title>
+<link rel="stylesheet" href="css/style.css">
+<style>
+  html, body { height: 100%; overflow: hidden; background: #1d140c; overscroll-behavior: none; }
+  #stage { position: fixed; inset: 0; }
+  #stage video { object-fit: cover; }
+  .hud { position: fixed; z-index: 10; display: flex; gap: 10px; }
+  .hud.top { top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px; align-items: center; }
+  .hud.right { right: 12px; top: 50%; transform: translateY(-50%); flex-direction: column; }
+  .round { width: 50px; height: 50px; border-radius: 50%; border: 0; display: grid; place-items: center; font-size: 22px; cursor: pointer;
+    background: rgba(29, 20, 12, .78); color: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); text-decoration: none; backdrop-filter: blur(4px); }
+  .round.on { background: var(--red); }
+  .title-pill { flex: 1; text-align: center; color: #f7ecd2; font: 500 16px Mitr; background: rgba(29, 20, 12, .7); padding: 10px 14px; border-radius: 99px; backdrop-filter: blur(4px); }
+  #scanHint { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; }
+  #scanHint .frame { width: min(84vw, 520px); aspect-ratio: 1942/1059; position: relative; border-radius: 14px;
+    background: url('assets/map.jpg') center/cover; opacity: .35; box-shadow: 0 0 0 2000px rgba(0, 0, 0, .25); }
+  #scanHint .frame::before { content: ''; position: absolute; inset: -6px; border: 3px solid var(--gold); border-radius: 18px; animation: breathe 1.6s ease-in-out infinite; }
+  #scanHint .line { position: absolute; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, transparent, #ffd56b, transparent); animation: scan 2.2s linear infinite; }
+  #scanHint p { position: absolute; bottom: calc(18% - 10px); left: 0; right: 0; text-align: center; color: #fff; font: 500 17px Mitr; text-shadow: 0 2px 6px #000; padding: 0 20px; }
+  @keyframes scan { from { top: 0 } to { top: 100% } }
+  @keyframes breathe { 50% { transform: scale(1.03); opacity: .6 } }
+  #loadingBox { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; background: #1d140c; color: #f7ecd2; text-align: center; padding: 30px; }
+  #loadingBox p { font-family: Mitr; margin-top: 16px; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #fffaf0; border-radius: 22px 22px 0 0; padding: 10px 20px calc(18px + env(safe-area-inset-bottom));
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, .35); transform: translateY(110%); transition: transform .3s cubic-bezier(.2, .9, .3, 1.1); max-width: 640px; margin: 0 auto; }
+  .sheet.show { transform: none; }
+  .sheet .grab { width: 44px; height: 5px; border-radius: 9px; background: var(--line); margin: 0 auto 10px; }
+  .sheet h2 { margin: 4px 0 2px; font-size: 22px; }
+  .sheet p { margin: 6px 0 14px; color: var(--ink-soft); }
+  .year { position: fixed; z-index: 10; left: 50%; transform: translateX(-50%); bottom: calc(26px + env(safe-area-inset-bottom)); color: #ffd9a8;
+    font: 600 15px Mitr; background: rgba(90, 20, 10, .85); padding: 8px 18px; border-radius: 99px; display: none; }
+  .year.show { display: block; animation: drop .5s; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/three.module.js",
+  "three/addons/": "./vendor/three/addons/",
+  "mindar-image-three": "./vendor/mindar/mindar-image-three.prod.js"
+} }
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<div id="loadingBox"><div style="max-width:360px">
+  <p style="font-size:54px;margin:0">📷</p>
+  <h2 style="color:#f7ecd2;margin:6px 0">ทดสอบส่อง AR เสียกรุง</h2>
+  <p style="color:#e9d9b5;font-family:Sarabun">1. วางแผ่นรองเมาส์แผนที่บนโต๊ะ ในที่มีแสงสว่าง<br>2. กดปุ่มด้านล่าง แล้ว <b>อนุญาตให้ใช้กล้อง</b><br>3. ส่องกล้องไปที่แผ่นรองเมาส์ ให้เห็นแผนที่เกือบเต็มจอ</p>
+  <button class="btn btn-gold" id="startBtn" style="margin-top:10px">เปิดกล้องและเริ่มส่อง</button>
+  <a href="?mode=3d" style="display:block;margin-top:16px;color:#d9c49a">ไม่มีแผ่นรองเมาส์? ดูแบบ 3 มิติแทน</a>
+  <p id="loadText" style="color:#d9c49a"></p></div></div>
+<div id="scanHint" class="hidden"><div class="frame"><div class="line"></div></div><p>หันกล้องไปที่แผ่นรองเมาส์แผนที่<br><small style="opacity:.8">ให้เห็นแผนที่เกือบเต็มจอ</small></p></div>
+
+<div class="hud top">
+  
+  <div class="title-pill" id="title">เสียกรุง AR</div>
+  
+</div>
+<div class="hud right">
+  <button class="round on" id="btnLabels" aria-label="ป้ายชื่อ" title="ป้ายชื่อ">🏷️</button>
+  <button class="round" id="btnWar" aria-label="เหตุการณ์ปี 2310" title="เหตุการณ์ปี 2310">🔥</button>
+  <button class="round" id="btnReplay" aria-label="เล่นอีกครั้ง" title="เล่นอีกครั้ง">↻</button>
+</div>
+<div class="year" id="yearTag">🔥 พ.ศ. 2310 · กรุงศรีอยุธยาถูกล้อมและเผา</div>
+
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <span class="badge" id="sGroup"></span>
+  <h2 id="sName"></h2>
+  <p id="sShort"></p><div id="sBody" class="prose" style="max-height:34vh;overflow:auto;font-size:15px"></div>
+  <div class="row"><a class="btn btn-primary grow" id="sMore" href="#">📜 อ่านเรื่องราว</a><button class="btn btn-light btn-sm" id="sClose">ปิด</button></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+const $ = s => document.querySelector(s);
+import { buildCity, addLights, MAP_W } from './js/scene.js';
+
+const params = new URLSearchParams(location.search);
+const mode3d = params.get('mode') === '3d';
+$('#title').textContent = mode3d ? 'เมืองอยุธยา 3 มิติ' : 'ทดสอบส่อง AR';
+
+const clock = new THREE.Clock();
+let api, renderer, scene, camera, onFrame = () => {};
+const stage = $('#stage');
+
+if (!mode3d) await new Promise(r => $('#startBtn').onclick = () => { $('#startBtn').disabled = true; r(); });
+try {
+  if (mode3d) await start3D(); else await startAR();
+} catch (e) {
+  console.error(e);
+  $('#loadingBox').innerHTML = `<div><p style="font-size:40px;margin:0">📷</p><p>เปิดกล้องไม่ได้</p><p class="muted" style="color:#d9c49a">${e?.name === 'NotAllowedError' ? 'กรุณาอนุญาตให้เว็บใช้กล้อง แล้วโหลดหน้าใหม่' : 'อุปกรณ์หรือเบราว์เซอร์นี้อาจไม่รองรับ ลองใช้ Chrome หรือ Safari ล่าสุด'}</p>
+  <a class="btn btn-gold" href="?mode=3d" style="margin-top:14px">ดูแบบ 3 มิติแทน</a></div>`;
+  throw e;
+}
+
+async function startAR() {
+  $('#loadText').textContent = 'กำลังเปิดกล้อง…';
+  const { MindARThree } = await import('mindar-image-three');
+  const mindar = new MindARThree({ container: stage, imageTargetSrc: 'assets/targets.mind', uiScanning: 'no', uiLoading: 'no', uiError: 'no',
+    filterMinCF: 0.0001, filterBeta: 0.004, warmupTolerance: 3, missTolerance: 10 });
+  ({ renderer, scene, camera } = mindar);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  addLights(scene);
+  api = await buildCity({ withMap: false });
+  const wrap = new THREE.Group(); wrap.rotation.x = Math.PI / 2; wrap.scale.setScalar(1 / MAP_W); wrap.add(api.city);
+  const anchor = mindar.addAnchor(0); anchor.group.add(wrap);
+  let firstFound = true;
+  anchor.onTargetFound = () => { $('#scanHint').classList.add('hidden'); if (firstFound) { api.rise(clock.getElapsedTime()); firstFound = false; } navigator.vibrate?.(30); };
+  anchor.onTargetLost = () => { $('#scanHint').classList.remove('hidden'); };
+  await mindar.start();
+  $('#loadingBox').classList.add('hidden'); $('#scanHint').classList.remove('hidden');
+  addEventListener('pagehide', () => { try { mindar.stop(); } catch { } });
+  loop();
+}
+
+async function start3D() {
+  const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+  renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight); stage.append(renderer.domElement);
+  scene = new THREE.Scene(); scene.background = new THREE.Color('#2a1d14'); scene.fog = new THREE.Fog('#2a1d14', 6000, 9500);
+  camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 5, 12000);
+  // ระยะกล้องให้เห็นแผนที่ทั้งแผ่น ทั้งจอแนวตั้งและแนวนอน
+  const vt = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), ht = vt * camera.aspect;
+  const portrait = camera.aspect < 1;
+  // จอแนวตั้ง: มองจากฝั่งตะวันออก ให้แผนที่ยาวตามแนวจอ
+  const dist = (portrait ? Math.max(700 / ht, 1100 / vt) : Math.max(1100 / ht, 700 / vt)) * 1.02;
+  if (portrait) camera.position.set(dist * 0.62, dist * 0.78, 0); else camera.position.set(0, dist * 0.78, dist * 0.62);
+  addLights(scene);
+  api = await buildCity({ withMap: true });
+  scene.add(api.city);
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.maxPolarAngle = 1.32; controls.minDistance = 160; controls.maxDistance = 7000;
+  controls.target.set(0, 0, 0); controls.screenSpacePanning = false;
+  onFrame = () => controls.update();
+  addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+  $('#loadingBox').classList.add('hidden');
+  api.rise(clock.getElapsedTime() + 0.2);
+  loop();
+}
+
+function loop() {
+  renderer.setAnimationLoop(() => { const t = clock.getElapsedTime(); onFrame(); api.update(t); renderer.render(scene, camera); });
+}
+
+// ---------- แตะเพื่อดูข้อมูล ----------
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let downAt = null;
+stage.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY, performance.now()]);
+stage.addEventListener('pointerup', e => {
+  if (!downAt || !api) return;
+  const moved = Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]); if (moved > 12 || performance.now() - downAt[2] > 600) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(ndc, camera); ray.camera = camera;
+  const targets = api.pickables.filter(o => o.visible && (!o.isSprite || api.labels.visible));
+  const hits = ray.intersectObjects(targets, true);
+  // ให้ป้ายชื่อมีสิทธิ์ก่อน
+  const hit = hits.find(h => h.object.isSprite) || hits[0];
+  if (!hit) return closeSheet();
+  const obj = api.findPlace(hit.object); if (!obj) return;
+  api.select(obj, clock.getElapsedTime()); openSheet(obj.userData.placeId);
+});
+
+function openSheet(id) {
+  const p = api.placeById[id]; if (!p) return;
+  $('#sGroup').textContent = `${p.icon || ''} ${p.group || ''}`; $('#sName').textContent = p.name; $('#sShort').textContent = p.short || '';
+  $('#sMore').style.display = 'none';
+  $('#sBody').innerHTML = String(p.body||'').split(/\n\s*\n/).map(x=>'<p>'+x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')+'</p>').join(''); $('#sheet').classList.add('show');
+}
+function closeSheet() { $('#sheet').classList.remove('show'); }
+$('#sClose').onclick = closeSheet;
+
+$('#btnLabels').onclick = e => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); api.setLabels(on); };
+$('#btnWar').onclick = e => { const on = !api.war; api.setWar(on); e.currentTarget.classList.toggle('on', on); $('#yearTag').classList.toggle('show', on); };
+$('#btnReplay').onclick = () => api.rise(clock.getElapsedTime());
+</script>
+</body>
+</html>
