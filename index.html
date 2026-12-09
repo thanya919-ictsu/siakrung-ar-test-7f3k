@@ -16,6 +16,7 @@
   .round { width: 50px; height: 50px; border-radius: 50%; border: 0; display: grid; place-items: center; font-size: 22px; cursor: pointer;
     background: rgba(29, 20, 12, .78); color: #fff; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); text-decoration: none; backdrop-filter: blur(4px); }
   .round.on { background: var(--red); }
+  .round:disabled { opacity: .4; }
   .title-pill { flex: 1; text-align: center; color: #f7ecd2; font: 500 16px Mitr; background: rgba(29, 20, 12, .7); padding: 10px 14px; border-radius: 99px; backdrop-filter: blur(4px); }
   #scanHint { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; pointer-events: none; }
   #scanHint .frame { width: min(84vw, 520px); aspect-ratio: 1942/1059; position: relative; border-radius: 14px;
@@ -50,11 +51,11 @@
 <div id="loadingBox"><div style="max-width:360px">
   <p style="font-size:54px;margin:0">📷</p>
   <h2 style="color:#f7ecd2;margin:6px 0">ทดสอบส่อง AR เสียกรุง</h2>
-  <p style="color:#e9d9b5;font-family:Sarabun">1. วางแผ่นรองเมาส์แผนที่บนโต๊ะ ในที่มีแสงสว่าง<br>2. กดปุ่มด้านล่าง แล้ว <b>อนุญาตให้ใช้กล้อง</b><br>3. ส่องกล้องไปที่แผ่นรองเมาส์ ให้เห็นแผนที่เกือบเต็มจอ</p>
+  <p style="color:#e9d9b5;font-family:Sarabun">1. วางแผ่นรองเมาส์แผนที่บนโต๊ะ ในที่มีแสงสว่าง<br>2. กดปุ่มด้านล่าง แล้ว <b>อนุญาตให้ใช้กล้อง</b><br>3. ส่องกล้องไปที่แผ่นรองเมาส์ (ทั้งแผ่น หรือใกล้ ๆ บางส่วนก็ได้)<br>4. ถือนิ่ง ๆ แล้วกด 🔓 เพื่อล็อกโมเดลไว้ดูสบาย ๆ</p>
   <button class="btn btn-gold" id="startBtn" style="margin-top:10px">เปิดกล้องและเริ่มส่อง</button>
   <a href="?mode=3d" style="display:block;margin-top:16px;color:#d9c49a">ไม่มีแผ่นรองเมาส์? ดูแบบ 3 มิติแทน</a>
   <p id="loadText" style="color:#d9c49a"></p></div></div>
-<div id="scanHint" class="hidden"><div class="frame"><div class="line"></div></div><p>หันกล้องไปที่แผ่นรองเมาส์แผนที่<br><small style="opacity:.8">ให้เห็นแผนที่เกือบเต็มจอ</small></p></div>
+<div id="scanHint" class="hidden"><div class="frame"><div class="line"></div></div><p>หันกล้องไปที่แผ่นรองเมาส์แผนที่<br><small style="opacity:.85">ส่องทั้งแผ่น หรือเข้าใกล้เฉพาะบางส่วนก็ได้</small></p></div>
 
 <div class="hud top">
   
@@ -64,8 +65,10 @@
 <div class="hud right">
   <button class="round on" id="btnLabels" aria-label="ป้ายชื่อ" title="ป้ายชื่อ">🏷️</button>
   <button class="round" id="btnWar" aria-label="เหตุการณ์ปี 2310" title="เหตุการณ์ปี 2310">🔥</button>
+  <button class="round" id="btnLock" disabled aria-label="ล็อกโมเดล" title="ล็อกโมเดลไว้กับที่">🔓</button>
   <button class="round" id="btnReplay" aria-label="เล่นอีกครั้ง" title="เล่นอีกครั้ง">↻</button>
 </div>
+<div class="year" id="lockTag" style="bottom:72px;background:rgba(29,20,12,.85);color:#f7ecd2">🔒 ล็อกโมเดลแล้ว · กด 🔓 เพื่อกลับไปจับแผนที่</div>
 <div class="year" id="yearTag">🔥 พ.ศ. 2310 · กรุงศรีอยุธยาถูกล้อมและเผา</div>
 
 <div class="sheet" id="sheet">
@@ -83,10 +86,11 @@ import { buildCity, addLights, MAP_W } from './js/scene.js';
 
 const params = new URLSearchParams(location.search);
 const mode3d = params.get('mode') === '3d';
+if (mode3d) $('#btnLock').style.display = 'none';
 $('#title').textContent = mode3d ? 'เมืองอยุธยา 3 มิติ' : 'ทดสอบส่อง AR';
 
 const clock = new THREE.Clock();
-let api, renderer, scene, camera, onFrame = () => {};
+let api, renderer, scene, camera, tracker, onFrame = () => {};
 const stage = $('#stage');
 
 if (!mode3d) await new Promise(r => $('#startBtn').onclick = () => { $('#startBtn').disabled = true; r(); });
@@ -103,16 +107,18 @@ async function startAR() {
   $('#loadText').textContent = 'กำลังเปิดกล้อง…';
   const { MindARThree } = await import('mindar-image-three');
   const mindar = new MindARThree({ container: stage, imageTargetSrc: 'assets/targets.mind', uiScanning: 'no', uiLoading: 'no', uiError: 'no',
-    filterMinCF: 0.0001, filterBeta: 0.004, warmupTolerance: 3, missTolerance: 10 });
+    maxTrack: 1, filterMinCF: 0.0001, filterBeta: 0.001, warmupTolerance: 2, missTolerance: 8 });
   ({ renderer, scene, camera } = mindar);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   addLights(scene);
   api = await buildCity({ withMap: false });
-  const wrap = new THREE.Group(); wrap.rotation.x = Math.PI / 2; wrap.scale.setScalar(1 / MAP_W); wrap.add(api.city);
-  const anchor = mindar.addAnchor(0); anchor.group.add(wrap);
+  const { setupTracking } = await import('./js/ar-tracker.js');
   let firstFound = true;
-  anchor.onTargetFound = () => { $('#scanHint').classList.add('hidden'); if (firstFound) { api.rise(clock.getElapsedTime()); firstFound = false; } navigator.vibrate?.(30); };
-  anchor.onTargetLost = () => { $('#scanHint').classList.remove('hidden'); };
+  tracker = setupTracking(mindar, api.city, {
+    onFound: () => { $('#scanHint').classList.add('hidden'); $('#btnLock').disabled = false; if (firstFound) { api.rise(clock.getElapsedTime()); firstFound = false; } },
+    onLost: () => { $('#scanHint').classList.remove('hidden'); $('#btnLock').disabled = true; },
+  });
+  onFrame = () => tracker.update();
   await mindar.start();
   $('#loadingBox').classList.add('hidden'); $('#scanHint').classList.remove('hidden');
   addEventListener('pagehide', () => { try { mindar.stop(); } catch { } });
@@ -178,6 +184,8 @@ $('#sClose').onclick = closeSheet;
 
 $('#btnLabels').onclick = e => { const on = !e.currentTarget.classList.contains('on'); e.currentTarget.classList.toggle('on', on); api.setLabels(on); };
 $('#btnWar').onclick = e => { const on = !api.war; api.setWar(on); e.currentTarget.classList.toggle('on', on); $('#yearTag').classList.toggle('show', on); };
+$('#btnLock').onclick = e => { if (!tracker) return; const on = tracker.setLocked(!tracker.locked); e.currentTarget.classList.toggle('on', on); e.currentTarget.textContent = on ? '🔒' : '🔓';
+  $('#lockTag').classList.toggle('show', on); };
 $('#btnReplay').onclick = () => api.rise(clock.getElapsedTime());
 </script>
 </body>
