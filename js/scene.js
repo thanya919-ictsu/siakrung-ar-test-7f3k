@@ -149,6 +149,8 @@ function pomphet() {
 // โหลด assets/<key>-low.json; แกนโมเดล x = ตะวันออก, z = ใต้ ตรงกับแผนที่; S = หน่วยแผนที่ต่อ 1 เมตรของโมเดล
 // วัดมหาธาตุ: จุดอ้างอิง = กลางปรางค์ประธาน อยู่ทางตะวันออกของบึงพระราม หันหน้า (วิหารหลวง) ไปทางตะวันออก
 export const MAHATHAT = { px: 1203, py: 405, S: 1.3 };
+// วัดพระราม: จุดอ้างอิง = กลางปรางค์ประธาน อยู่ริมบึงพระรามฝั่งตะวันตก หน้าวัดหันออกบึง (ตะวันออก)
+export const PHRARAM = { px: 925, py: 425, S: 0.85 };
 let _watTex = null;
 async function watLow(key, S) {
   const d = await (await fetch('assets/' + key + '-low.json')).json();
@@ -374,9 +376,9 @@ export async function buildCity({ withMap = false, mapUrl = 'assets/map.jpg' } =
   put(await pomphetTextured().catch(e => { console.warn('pomphet low-poly load failed', e); return pomphet(); }), POMPHET.px, POMPHET.py, { id: 'pomphet', rotY: POMPHET.rotY });
   // บึงพระราม: วัดพระราม + ใบบัว + วงคลื่น
   const bueng = new Kit();
-  for (let i = 0; i < 14; i++) { const a = rng() * 6.28, r = 20 + rng() * 40; bueng.add(G.cyl6, C.leaf2, [Math.cos(a) * r * 1.3 + 10, 0.4, Math.sin(a) * r * 0.8], [0, 0, 0], [5 + rng() * 3, 0.6, 5 + rng() * 3]); }
+  for (let i = 0; i < 14; i++) { const a = rng() * 6.28, r = 20 + rng() * 40; bueng.add(G.cyl6, C.leaf2, [Math.cos(a) * r * 0.75 - 8, 0.4, Math.sin(a) * r * 0.8], [0, 0, 0], [5 + rng() * 3, 0.6, 5 + rng() * 3]); }
   const bg = put(bueng.mesh(), 1040, 418, { id: 'bueng' });
-  const wpr = prangTemple(0.55, false); wpr.position.set(X(990) - X(1040), 0, Z(428) - Z(418)); bg.add(wpr);
+  put(await watLow('phraram', PHRARAM.S).catch(e => { console.warn('phraram low-poly load failed', e); return prangTemple(0.55, false); }), PHRARAM.px, PHRARAM.py, { id: 'phraram' });
   const ripples = [];
   for (let i = 0; i < 3; i++) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1, 24), new THREE.MeshBasicMaterial({ color: '#e8f6ff', transparent: true, opacity: 0.5, depthWrite: false }));
@@ -410,7 +412,7 @@ export async function buildCity({ withMap = false, mapUrl = 'assets/map.jpg' } =
   const flameMat2 = new THREE.MeshBasicMaterial({ color: '#ffd23a', transparent: true, opacity: 0.95 });
   const smokeMat = new THREE.MeshLambertMaterial({ color: '#5b5550', transparent: true, opacity: 0.55, flatShading: true, depthWrite: false });
   const flames = [], smokes = [];
-  const fireSpots = [[762, 370, 46], [1203, 405, 46], [1272, 405, 26], [1400, 300, 26], [726, 519, 14]];
+  const fireSpots = [[762, 370, 46], [1203, 405, 46], [1272, 405, 26], [925, 425, 26], [1400, 300, 26], [726, 519, 14]];
   if (SHOW_HOUSES) LAYOUT.houses.forEach((h, i) => { if (i % 6 === 0) fireSpots.push([h[0], h[1], 11]); });
   for (const [px, py, hgt] of fireSpots) {
     const f = new THREE.Group(); f.position.set(X(px), hgt, Z(py));
@@ -437,7 +439,7 @@ export async function buildCity({ withMap = false, mapUrl = 'assets/map.jpg' } =
 
   // ป้ายชื่อสถานที่
   const labels = new THREE.Group(); city.add(labels);
-  const labelHeight = { pomphet: 62, sanphet: 130, mahathat: 96, bueng: 55, kuk: 40, lan: 45, walls: 50, gates: 62, siakrung: 40 };
+  const labelHeight = { pomphet: 62, sanphet: 130, mahathat: 96, phraram: 58, bueng: 55, kuk: 40, lan: 45, walls: 50, gates: 62, siakrung: 40 };
   const accentFor = g => ({ 'แม่น้ำ': '#2f7fae', 'ทุ่งรอบกรุง': '#7c8f2a', 'เหตุการณ์': '#b8352b' }[g] || '#9a6a1e');
   for (const p of PLACES) {
     if (!p.pos) continue;
