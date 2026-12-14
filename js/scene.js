@@ -145,6 +145,28 @@ function pomphet() {
   return k.mesh();
 }
 
+// ---------- วัด (โมเดล low-poly มี texture ย่อจากโมเดลละเอียด) ----------
+// โหลด assets/<key>-low.json; แกนโมเดล x = ตะวันออก, z = ใต้ ตรงกับแผนที่; S = หน่วยแผนที่ต่อ 1 เมตรของโมเดล
+// วัดมหาธาตุ: จุดอ้างอิง = กลางปรางค์ประธาน อยู่ทางตะวันออกของบึงพระราม หันหน้า (วิหารหลวง) ไปทางตะวันออก
+export const MAHATHAT = { px: 1203, py: 405, S: 1.3 };
+let _watTex = null;
+async function watLow(key, S) {
+  const d = await (await fetch('assets/' + key + '-low.json')).json();
+  if (!_watTex) { const tl = new THREE.TextureLoader();
+    _watTex = Promise.all([tl.loadAsync('assets/wat-stucco.jpg'), tl.loadAsync('assets/wat-roof.jpg')]).then(ts => {
+      for (const t of ts) { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; } return ts; }); }
+  const [stuccoT, roofT] = await _watTex;
+  const geo = o => { const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3));
+    if (o.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2));
+    g.setIndex(o.i); g.computeVertexNormals(); return g; };
+  const b = new THREE.Group(); b.scale.setScalar(S);
+  b.add(new THREE.Mesh(geo(d.plaster), new THREE.MeshLambertMaterial({ map: stuccoT, vertexColors: true, side: THREE.DoubleSide })));
+  b.add(new THREE.Mesh(geo(d.roof), new THREE.MeshLambertMaterial({ map: roofT, vertexColors: true, side: THREE.DoubleSide })));
+  b.add(new THREE.Mesh(geo(d.flat), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  return b;
+}
+
 function prangTemple(scale = 1, withHall = true, ruin = false) {
   const k = new Kit(), s = scale;
   const col = ruin ? '#c9b89a' : C.cream;
@@ -348,7 +370,7 @@ export async function buildCity({ withMap = false, mapUrl = 'assets/map.jpg' } =
 
   // อาคารสำคัญ
   put(await sanphetTextured().catch(e => { console.warn('sanphet low-poly load failed', e); return sanphet(); }), 762, 385, { id: 'sanphet' });
-  put(prangTemple(1.0, true), 1178, 400, { id: 'mahathat' });
+  put(await watLow('mahathat', MAHATHAT.S).catch(e => { console.warn('mahathat low-poly load failed', e); return prangTemple(1.0, true); }), MAHATHAT.px, MAHATHAT.py, { id: 'mahathat' });
   put(await pomphetTextured().catch(e => { console.warn('pomphet low-poly load failed', e); return pomphet(); }), POMPHET.px, POMPHET.py, { id: 'pomphet', rotY: POMPHET.rotY });
   // บึงพระราม: วัดพระราม + ใบบัว + วงคลื่น
   const bueng = new Kit();
@@ -388,7 +410,7 @@ export async function buildCity({ withMap = false, mapUrl = 'assets/map.jpg' } =
   const flameMat2 = new THREE.MeshBasicMaterial({ color: '#ffd23a', transparent: true, opacity: 0.95 });
   const smokeMat = new THREE.MeshLambertMaterial({ color: '#5b5550', transparent: true, opacity: 0.55, flatShading: true, depthWrite: false });
   const flames = [], smokes = [];
-  const fireSpots = [[762, 370, 46], [1178, 400, 30], [1145, 415, 22], [1400, 300, 26], [726, 519, 14]];
+  const fireSpots = [[762, 370, 46], [1203, 405, 46], [1272, 405, 26], [1400, 300, 26], [726, 519, 14]];
   if (SHOW_HOUSES) LAYOUT.houses.forEach((h, i) => { if (i % 6 === 0) fireSpots.push([h[0], h[1], 11]); });
   for (const [px, py, hgt] of fireSpots) {
     const f = new THREE.Group(); f.position.set(X(px), hgt, Z(py));
@@ -415,7 +437,7 @@ export async function buildCity({ withMap = false, mapUrl = 'assets/map.jpg' } =
 
   // ป้ายชื่อสถานที่
   const labels = new THREE.Group(); city.add(labels);
-  const labelHeight = { pomphet: 62, sanphet: 130, mahathat: 130, bueng: 55, kuk: 40, lan: 45, walls: 50, gates: 62, siakrung: 40 };
+  const labelHeight = { pomphet: 62, sanphet: 130, mahathat: 96, bueng: 55, kuk: 40, lan: 45, walls: 50, gates: 62, siakrung: 40 };
   const accentFor = g => ({ 'แม่น้ำ': '#2f7fae', 'ทุ่งรอบกรุง': '#7c8f2a', 'เหตุการณ์': '#b8352b' }[g] || '#9a6a1e');
   for (const p of PLACES) {
     if (!p.pos) continue;

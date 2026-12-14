@@ -199,7 +199,7 @@ stage.addEventListener('pointerup', e => {
 
 function openSheet(id) {
   const p = api.placeById[id]; if (!p) return;
-  const modelPage = { sanphet: 'model-sanphet.html', pomphet: 'model-pomphet.html' }[id];
+  const modelPage = { sanphet: 'model-sanphet.html', pomphet: 'model-pomphet.html', mahathat: 'model-mahathat.html' }[id];
   $('#sModel').style.display = modelPage ? 'block' : 'none'; if (modelPage) $('#sModel').href = modelPage + '?back=' + encodeURIComponent('index.html' + location.search);
   $('#sGroup').textContent = `${p.icon || ''} ${p.group || ''}`; $('#sName').textContent = p.name; $('#sShort').textContent = p.short || '';
   $('#sMore').style.display = 'none';
