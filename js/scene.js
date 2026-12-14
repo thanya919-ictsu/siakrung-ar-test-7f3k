@@ -93,6 +93,29 @@ function sanphet() {
   return k.mesh();
 }
 
+// พระที่นั่งสรรเพชญ์ปราสาทแบบ low-poly มี texture (ย่อจากโมเดลละเอียด โหลดจาก assets/sanphet-low.json)
+// ถ้าโหลดไม่สำเร็จจะใช้อาคารแบบกล่องเดิมแทน
+async function sanphetTextured() {
+  const d = await (await fetch('assets/sanphet-low.json')).json();
+  const tl = new THREE.TextureLoader();
+  const [roofT, atlasT] = await Promise.all([tl.loadAsync('assets/sanphet-roof.jpg'), tl.loadAsync('assets/sanphet-atlas.jpg')]);
+  for (const t of [roofT, atlasT]) { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
+  const geo = o => { const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3));
+    if (o.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2));
+    g.setIndex(o.i); g.computeVertexNormals(); return g; };
+  const S = 2.4;   // 1 เมตรของโมเดล = 2.4 หน่วยแผนที่ (อาคารยาว 63.5 ม. สูง 50 ม.)
+  const b = new THREE.Group(); b.scale.setScalar(S); b.position.set(0, 1.2, -18);
+  b.add(new THREE.Mesh(geo(d.roof), new THREE.MeshLambertMaterial({ map: roofT, vertexColors: true, side: THREE.DoubleSide })));
+  b.add(new THREE.Mesh(geo(d.atlas), new THREE.MeshLambertMaterial({ map: atlasT, vertexColors: true, side: THREE.DoubleSide })));
+  b.add(new THREE.Mesh(geo(d.flat), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  const k = new Kit();   // ลานและกำแพงล้อมตามแผนที่
+  k.add(G.box, '#9fbf5a', [0, 0, 0], [0, 0, 0], [200, 1.2, 150]);
+  const ww = 200, wd = 150;
+  for (const [x, z, sx, sz] of [[0, -wd / 2, ww, 3], [0, wd / 2, ww, 3], [-ww / 2, 0, 3, wd], [ww / 2, 0, 3, wd]]) k.add(G.box, C.wall, [x, 0, z], [0, 0, 0], [sx, 7, sz]);
+  const g = new THREE.Group(); g.add(k.mesh(), b); return g;
+}
+
 function prangTemple(scale = 1, withHall = true, ruin = false) {
   const k = new Kit(), s = scale;
   const col = ruin ? '#c9b89a' : C.cream;
@@ -290,7 +313,7 @@ export async function buildCity({ withMap = false, mapUrl = 'assets/map.jpg' } =
   }
 
   // อาคารสำคัญ
-  put(sanphet(), 762, 385, { id: 'sanphet' });
+  put(await sanphetTextured().catch(e => { console.warn('sanphet low-poly load failed', e); return sanphet(); }), 762, 385, { id: 'sanphet' });
   put(prangTemple(1.0, true), 1178, 400, { id: 'mahathat' });
   // บึงพระราม: วัดพระราม + ใบบัว + วงคลื่น
   const bueng = new Kit();

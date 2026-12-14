@@ -86,6 +86,7 @@
   <span class="badge" id="sGroup"></span>
   <h2 id="sName"></h2>
   <p id="sShort"></p><div id="sBody" class="prose" style="max-height:34vh;overflow:auto;font-size:15px"></div>
+  <a class="btn btn-gold grow" id="sModel" href="model-sanphet.html" style="display:none;margin-bottom:8px;text-align:center">🏛 ดูโมเดล 3 มิติแบบละเอียด</a>
   <div class="row"><a class="btn btn-primary grow" id="sMore" href="#">📜 อ่านเรื่องราว</a><button class="btn btn-light btn-sm" id="sClose">ปิด</button></div>
 </div>
 
@@ -198,6 +199,7 @@ stage.addEventListener('pointerup', e => {
 
 function openSheet(id) {
   const p = api.placeById[id]; if (!p) return;
+  $('#sModel').style.display = id === 'sanphet' ? 'block' : 'none'; $('#sModel').href = 'model-sanphet.html?back=' + encodeURIComponent('index.html' + location.search);
   $('#sGroup').textContent = `${p.icon || ''} ${p.group || ''}`; $('#sName').textContent = p.name; $('#sShort').textContent = p.short || '';
   $('#sMore').style.display = 'none';
   $('#sBody').innerHTML = String(p.body||'').split(/\n\s*\n/).map(x=>'<p>'+x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')+'</p>').join(''); $('#sheet').classList.add('show');
