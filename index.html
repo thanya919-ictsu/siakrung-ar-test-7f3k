@@ -199,7 +199,8 @@ stage.addEventListener('pointerup', e => {
 
 function openSheet(id) {
   const p = api.placeById[id]; if (!p) return;
-  $('#sModel').style.display = id === 'sanphet' ? 'block' : 'none'; $('#sModel').href = 'model-sanphet.html?back=' + encodeURIComponent('index.html' + location.search);
+  const modelPage = { sanphet: 'model-sanphet.html', pomphet: 'model-pomphet.html' }[id];
+  $('#sModel').style.display = modelPage ? 'block' : 'none'; if (modelPage) $('#sModel').href = modelPage + '?back=' + encodeURIComponent('index.html' + location.search);
   $('#sGroup').textContent = `${p.icon || ''} ${p.group || ''}`; $('#sName').textContent = p.name; $('#sShort').textContent = p.short || '';
   $('#sMore').style.display = 'none';
   $('#sBody').innerHTML = String(p.body||'').split(/\n\s*\n/).map(x=>'<p>'+x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')+'</p>').join(''); $('#sheet').classList.add('show');

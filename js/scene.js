@@ -116,6 +116,35 @@ async function sanphetTextured() {
   const g = new THREE.Group(); g.add(k.mesh(), b); return g;
 }
 
+// ---------- ป้อมเพชร ----------
+// ตำแหน่ง: มุมกำแพงด้านตะวันออกเฉียงใต้ของเกาะเมือง ตรงที่แม่น้ำป่าสักมาบรรจบแม่น้ำเจ้าพระยา (ย่านบางกะจะ)
+// px, py = จุดมุมกำแพงใน LAYOUT.wall, S = หน่วยแผนที่ต่อ 1 เมตรของโมเดล, rotY = หันปลายป้อมออกไปทางจุดบรรจบแม่น้ำ (แบ่งครึ่งมุมกำแพง)
+export const POMPHET = { px: 1565, py: 770, S: 2.0, rotY: 0.546, trim: 17.6 };
+// โมเดล low-poly มี texture (ย่อจากโมเดลละเอียด โหลดจาก assets/pomphet-low.json) ผังหกเหลี่ยม กว้าง 42 ม. สูง 7 ม.
+async function pomphetTextured() {
+  const d = await (await fetch('assets/pomphet-low.json')).json();
+  const tl = new THREE.TextureLoader();
+  const [brickT, pavT] = await Promise.all([tl.loadAsync('assets/pomphet-brick.jpg'), tl.loadAsync('assets/pomphet-paving.jpg')]);
+  for (const t of [brickT, pavT]) { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; }
+  const geo = o => { const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3));
+    if (o.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(o.uv, 2));
+    g.setIndex(o.i); g.computeVertexNormals(); return g; };
+  const b = new THREE.Group(); b.scale.setScalar(POMPHET.S);
+  b.add(new THREE.Mesh(geo(d.brick), new THREE.MeshLambertMaterial({ map: brickT, vertexColors: true, side: THREE.DoubleSide })));
+  b.add(new THREE.Mesh(geo(d.paving), new THREE.MeshLambertMaterial({ map: pavT, vertexColors: true, side: THREE.DoubleSide })));
+  b.add(new THREE.Mesh(geo(d.flat), new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+  return b;
+}
+// แบบกล่องสำรอง ใช้เมื่อโหลดไฟล์โมเดลไม่สำเร็จ
+function pomphet() {
+  const k = new Kit(), S = POMPHET.S;
+  k.add(G.cyl6, '#b9a184', [0, 0, 0], [0, 0, 0], [50 * S, 2.1 * S, 50 * S]);
+  k.add(G.cyl6, '#b46a48', [0, 0, 0], [0, 0, 0], [41 * S, 5.5 * S, 41 * S]);
+  k.add(G.cyl6, C.wallTop, [0, 5.5 * S, 0], [0, 0, 0], [41 * S, 1.5 * S, 41 * S]);
+  return k.mesh();
+}
+
 function prangTemple(scale = 1, withHall = true, ruin = false) {
   const k = new Kit(), s = scale;
   const col = ruin ? '#c9b89a' : C.cream;
@@ -208,16 +237,21 @@ function walls() {
   const forts = [];
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i], b = pts[(i + 1) % pts.length];
-    const ax = X(a[0]), az = Z(a[1]), bx = X(b[0]), bz = Z(b[1]);
+    let ax = X(a[0]), az = Z(a[1]), bx = X(b[0]), bz = Z(b[1]);
+    // มุมที่เป็นป้อมเพชร: ให้กำแพงมาจบที่ผนังด้านหลังของป้อม และไม่วางป้อมกล่องซ้ำ
+    const isPP = p => p[0] === POMPHET.px && p[1] === POMPHET.py, ppA = isPP(a), ppB = isPP(b);
+    if (ppA || ppB) { const l0 = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / l0, uz = (bz - az) / l0, t = POMPHET.trim * POMPHET.S;
+      if (ppA) { ax += ux * t; az += uz * t; } else { bx -= ux * t; bz -= uz * t; } }
     const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), ang = Math.atan2(-dz, dx);
-    k.add(G.box, C.wall, [(ax + bx) / 2, 0, (az + bz) / 2], [0, ang, 0], [L + 4, H, T]);
-    k.add(G.box, C.wallTop, [(ax + bx) / 2, H, (az + bz) / 2], [0, ang, 0], [L + 4, 1.5, T + 2]);
+    const ext = ppA || ppB ? 0 : 4;
+    k.add(G.box, C.wall, [(ax + bx) / 2, 0, (az + bz) / 2], [0, ang, 0], [L + ext, H, T]);
+    k.add(G.box, C.wallTop, [(ax + bx) / 2, H, (az + bz) / 2], [0, ang, 0], [L + ext, 1.5, T + 2]);
     const nm = Math.floor(L / 9);
     for (let j = 1; j < nm; j++) {
       const t = j / nm;
       k.add(G.box, C.wall, [ax + dx * t, H + 1.5, az + dz * t], [0, ang, 0], [4, 4, T + 1]);
     }
-    forts.push([ax, az]);
+    if (!ppA) forts.push([ax, az]);
     const nf = Math.floor(L / 150);
     for (let j = 1; j <= nf; j++) forts.push([ax + dx * j / (nf + 1), az + dz * j / (nf + 1)]);
   }
@@ -315,6 +349,7 @@ export async function buildCity({ withMap = false, mapUrl = 'assets/map.jpg' } =
   // อาคารสำคัญ
   put(await sanphetTextured().catch(e => { console.warn('sanphet low-poly load failed', e); return sanphet(); }), 762, 385, { id: 'sanphet' });
   put(prangTemple(1.0, true), 1178, 400, { id: 'mahathat' });
+  put(await pomphetTextured().catch(e => { console.warn('pomphet low-poly load failed', e); return pomphet(); }), POMPHET.px, POMPHET.py, { id: 'pomphet', rotY: POMPHET.rotY });
   // บึงพระราม: วัดพระราม + ใบบัว + วงคลื่น
   const bueng = new Kit();
   for (let i = 0; i < 14; i++) { const a = rng() * 6.28, r = 20 + rng() * 40; bueng.add(G.cyl6, C.leaf2, [Math.cos(a) * r * 1.3 + 10, 0.4, Math.sin(a) * r * 0.8], [0, 0, 0], [5 + rng() * 3, 0.6, 5 + rng() * 3]); }
@@ -342,7 +377,7 @@ export async function buildCity({ withMap = false, mapUrl = 'assets/map.jpg' } =
 
   // เรือสำเภา
   const boats = [];
-  for (const [px, py, rot, col] of [[272, 225, 0.9, C.sailW], [268, 655, 1.4, C.sail], [362, 892, -0.2, C.sailW], [1322, 712, 0.3, C.sail], [1474, 812, -0.4, C.sail], [1585, 822, 0.5, C.sailW], [1380, 965, 1.5, C.sail], [810, 880, 0.1, C.sail]]) {
+  for (const [px, py, rot, col] of [[272, 225, 0.9, C.sailW], [268, 655, 1.4, C.sail], [362, 892, -0.2, C.sailW], [1322, 712, 0.3, C.sail], [1474, 812, -0.4, C.sail], [1645, 793, 0.05, C.sailW], [1380, 965, 1.5, C.sail], [810, 880, 0.1, C.sail]]) {
     const b = boat(col); const g = put(b, px, py, { rotY: rot });
     g.userData.bob = rng() * 6.28; boats.push(g);
   }
@@ -380,7 +415,7 @@ export async function buildCity({ withMap = false, mapUrl = 'assets/map.jpg' } =
 
   // ป้ายชื่อสถานที่
   const labels = new THREE.Group(); city.add(labels);
-  const labelHeight = { sanphet: 130, mahathat: 130, bueng: 55, kuk: 40, lan: 45, walls: 50, gates: 62, siakrung: 40 };
+  const labelHeight = { pomphet: 62, sanphet: 130, mahathat: 130, bueng: 55, kuk: 40, lan: 45, walls: 50, gates: 62, siakrung: 40 };
   const accentFor = g => ({ 'แม่น้ำ': '#2f7fae', 'ทุ่งรอบกรุง': '#7c8f2a', 'เหตุการณ์': '#b8352b' }[g] || '#9a6a1e');
   for (const p of PLACES) {
     if (!p.pos) continue;
